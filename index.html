@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能排班助手</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="logo-mark">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="10" height="10" rx="2" fill="#E8C872"/>
+          <rect x="16" y="2" width="10" height="10" rx="2" fill="#E8C872" opacity="0.6"/>
+          <rect x="2" y="16" width="10" height="10" rx="2" fill="#E8C872" opacity="0.6"/>
+          <rect x="16" y="16" width="10" height="10" rx="2" fill="#E8C872" opacity="0.3"/>
+        </svg>
+      </div>
+      <div class="header-title">
+        <h1>智能排班助手</h1>
+        <span class="header-subtitle">Auto Scheduling System</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="month-selector">
+        <button class="month-nav" onclick="changeMonth(-1)">&#9664;</button>
+        <span id="currentMonth" class="month-display"></span>
+        <button class="month-nav" onclick="changeMonth(1)">&#9654;</button>
+      </div>
+      <button class="btn-upload" onclick="document.getElementById('fileInput').click()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1v10M4 5l4-4 4 4M2 12v2h12v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        导入人员
+      </button>
+      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileUpload(event)">
+      <button class="btn-download-tpl" onclick="downloadTemplate()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 11V1M4 7l4 4 4-4M2 12v2h12v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        模板
+      </button>
+    </div>
+  </header>
+
+  <!-- Staff Status Bar -->
+  <div class="staff-bar" id="staffBar">
+    <div class="staff-bar-empty">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M3 17c0-3.3 2.7-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      请先导入人员数据 — 点击右上角「导入人员」按钮上传 CSV/Excel 文件
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <nav class="tab-bar">
+    <button class="tab active" data-tab="drink" onclick="switchTab('drink')">
+      <span class="tab-icon">&#9749;</span>饮料机清洗
+    </button>
+    <button class="tab" data-tab="night" onclick="switchTab('night')">
+      <span class="tab-icon">&#9790;</span>晚间值班
+    </button>
+    <button class="tab" data-tab="taste" onclick="switchTab('taste')">
+      <span class="tab-icon">&#127860;</span>试吃排班
+    </button>
+    <button class="tab" data-tab="staff" onclick="switchTab('staff')">
+      <span class="tab-icon">&#128101;</span>人员管理
+    </button>
+    <button class="tab" data-tab="dashboard" onclick="switchTab('dashboard')">
+      <span class="tab-icon">&#128202;</span>人员看板
+    </button>
+    <button class="tab" data-tab="history" onclick="switchTab('history')">
+      <span class="tab-icon">&#128218;</span>历史记录
+    </button>
+    <button class="tab tab-add" id="btnAddTab" onclick="showAddTabModal()">
+      <span class="tab-icon">+</span>
+    </button>
+  </nav>
+
+  <!-- Action Bar -->
+  <div class="action-bar">
+    <div class="action-left">
+      <button class="btn-action btn-generate" onclick="generateSchedule()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h12M8 2v12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        生成排班
+      </button>
+      <button class="btn-action btn-cycle" onclick="toggleShowCycles()" id="btnShowCycle" style="display:none">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1a7 7 0 110 14A7 7 0 018 1zM8 4v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        显示上一循环
+      </button>
+      <button class="btn-action btn-undo" onclick="undoSchedule()" id="btnUndo" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l-3 3 3 3M1 9h10a4 4 0 000-8H8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        撤回
+      </button>
+      <button class="btn-action btn-clear" onclick="clearSchedule()" id="btnClear">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 6h10M5 6V4a2 2 0 012-2h2a2 2 0 012 2v2M6 10v3M10 10v3M4 6l1 8h6l1-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        清除排班
+      </button>
+      <button class="btn-action btn-delete-tab" onclick="deleteCurrentTab()" id="btnDeleteTab">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        删除此排班
+      </button>
+      <button class="btn-action btn-cycle" onclick="showImportHistoryExclude(state.activeTab)" id="btnImportHistory">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1a7 7 0 110 14A7 7 0 018 1zM8 4v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        导入历史跨月
+      </button>
+    </div>
+    <div class="action-right">
+      <button class="btn-action btn-confirm" onclick="confirmSchedule()" id="btnConfirm">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5 6.5-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        确认锁定
+      </button>
+      <button class="btn-action btn-share-img" onclick="generateShareImage()" id="btnShareImage">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="7" r="1.5" fill="currentColor"/><path d="M2 12l3-3 2 2 3-4 4 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        生成分享图片
+      </button>
+      <button class="btn-action btn-export" onclick="exportSchedule()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 11V1M4 7l4 4 4-4M2 12v2h12v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        导出排班表
+      </button>
+    </div>
+  </div>
+
+  <!-- Content Panels -->
+  <main class="content">
+    <div class="panel active" id="panel-drink">
+      <div class="panel-info">
+        <span class="info-badge">排班规则</span>
+        <span class="rule-summary" id="rule-summary-drink">点击下方「排班规则设置」配置筛选条件和排班方式</span>
+        <button class="btn-toggle-rules" onclick="toggleRulePanel('drink')">排班规则设置</button>
+        <button class="btn-sm" onclick="addSubTab('drink')" style="margin-left:8px;">+ 子排班</button>
+      </div>
+      <div class="rule-panel" id="rule-panel-drink" style="display:none;"></div>
+      <div class="sub-tab-bar" id="sub-tab-bar-drink" style="display:none;"></div>
+      <div class="schedule-grid" id="grid-drink"></div>
+    </div>
+    <div class="panel" id="panel-night">
+      <div class="panel-info">
+        <span class="info-badge">排班规则</span>
+        <span class="rule-summary" id="rule-summary-night">点击下方「排班规则设置」配置筛选条件和排班方式</span>
+        <button class="btn-toggle-rules" onclick="toggleRulePanel('night')">排班规则设置</button>
+      </div>
+      <div class="rule-panel" id="rule-panel-night" style="display:none;"></div>
+      <div class="night-sub-tabs">
+        <button class="night-sub-tab active" data-nighttab="male" onclick="switchNightSubTab('male')">
+          <span class="tab-icon">&#9794;</span>男生值班
+        </button>
+        <button class="night-sub-tab" data-nighttab="female" onclick="switchNightSubTab('female')">
+          <span class="tab-icon">&#9792;</span>女生值班
+        </button>
+      </div>
+      <div class="schedule-grid" id="grid-night-male" style="display:block;"></div>
+      <div class="schedule-grid" id="grid-night-female" style="display:none;"></div>
+    </div>
+    <div class="panel" id="panel-taste">
+      <div class="panel-info">
+        <span class="info-badge">排班规则</span>
+        <span class="rule-summary" id="rule-summary-taste">点击下方「排班规则设置」配置筛选条件和排班方式</span>
+        <button class="btn-toggle-rules" onclick="toggleRulePanel('taste')">排班规则设置</button>
+        <button class="btn-sm" onclick="addSubTab('taste')" style="margin-left:8px;">+ 子排班</button>
+      </div>
+      <div class="rule-panel" id="rule-panel-taste" style="display:none;"></div>
+      <div class="sub-tab-bar" id="sub-tab-bar-taste" style="display:none;"></div>
+      <div class="schedule-grid" id="grid-taste"></div>
+    </div>
+    <div class="panel" id="panel-staff">
+      <div class="panel-info">
+        <span class="info-badge">人员管理</span>
+        查看、添加、编辑、删除人员信息 · 公休日按星期设置 · 支持搜索筛选 · 支持导出人员名单
+      </div>
+      <div class="staff-mgmt-actions">
+        <div class="staff-search-bar">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <input type="text" id="staffSearchInput" class="staff-search-input" placeholder="搜索姓名、岗位..." oninput="renderStaffManagement()">
+        </div>
+        <div id="staffDynamicFilters" class="staff-dynamic-filters"></div>
+        <div class="staff-mgmt-btns">
+          <button class="btn-action btn-generate" onclick="showAddStaffModal()">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h12M8 2v12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            添加人员
+          </button>
+          <button class="btn-action btn-undo" onclick="batchDeleteStaff()" id="btnBatchDelete" style="display:none">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 6h10M5 6V4a2 2 0 012-2h2a2 2 0 012 2v2M6 10v3M10 10v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            批量删除
+          </button>
+          <button class="btn-action btn-export" onclick="exportStaffList()">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 11V1M4 7l4 4 4-4M2 12v2h12v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            导出人员表
+          </button>
+        </div>
+      </div>
+      <div class="staff-mgmt-grid" id="staff-mgmt-table"></div>
+    </div>
+    <div class="panel" id="panel-dashboard">
+      <div class="panel-info">
+        <span class="info-badge">人员看板</span>
+        人员信息分类统计 · 自定义属性分析 · 可视化数据概览
+      </div>
+      <div id="dashboard-content"></div>
+    </div>
+    <div class="panel" id="panel-history">
+      <div class="panel-info">
+        <span class="info-badge">历史记录</span>
+        已确认锁定的排班表 · 点击查看详情 · 支持锁定到某天后重新排班
+      </div>
+      <div id="history-list" class="history-list"></div>
+      <div id="history-detail" class="history-detail" style="display:none;"></div>
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div class="toast-container" id="toastContainer"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
